@@ -1,0 +1,167 @@
+#include <CLI/CLI.hpp>
+#include <CLI/Config.hpp>
+
+#include "app.hpp"
+#include "pack.hpp"
+#include "utils.hpp"
+#include "validators.hpp"
+namespace unit {
+
+void App::RunSubcmdPackAsset() {
+  auto& pac_opt = this->pac_opt;
+  auto res = PackAsset(pac_opt);
+  utl::SaveFile(pac_opt.output_path, res);
+}
+
+void App::RunSubcmdPackCollection() {
+  auto& pac_opt = this->pac_opt;
+  auto res = PackCollection(pac_opt);
+  utl::SaveFile(pac_opt.output_path, res);
+}
+
+void App::RunSubcmdPackDigEntry() {
+  auto& pac_opt = this->pac_opt;
+  auto res = PackDigEntry(pac_opt);
+  utl::SaveFile(pac_opt.output_path, res);
+}
+
+void App::RunSubcmdPackDig() {
+  auto& pac_opt = this->pac_opt;
+  auto res = PackDig(pac_opt);
+  utl::SaveFile(pac_opt.output_path, res);
+}
+
+void App::SetUpSubcmdPackDig(CLI::App* pack) {
+  auto* sub = pack->add_subcommand("cfcdig", "Pack a primary data archive (a *.BIN file)");
+  sub->alias("dig");
+  sub->alias("bin");
+  sub->fallthrough(true);
+
+  sub->usage(
+      "This container represents a primary game data archive (a *.BIN or a *.DIG file).\n"
+      "Note: ANY changes to it may BREAK the games.\n"
+      "In NSUNI, the archives are encrypted (and "
+      "stored in a PGD container).\n"
+      "Integrity checks are performed on their "
+      "entries using MD5 hashes.\n"
+      "The general structure of those entries is fixed and should be "
+      "preserved.\n"
+      "For further details, see "
+      "https://github.com/Raw-man/UNIT/wiki/Repacking");
+
+  auto& pac_opt = this->pac_opt;
+  sub->add_option("-i,--input,input", pac_opt.input_path, "An input path to a folder with files to pack")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(CLI::ExistingDirectory);
+  sub->add_option("-o,--output,output", pac_opt.output_path, "An output path to the resulting archive")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(ExistingParentPathFile);
+
+  sub->add_flag("--compress,!--no-compress", pac_opt.compress,
+                "Compress the archive entries if possible. Note: slows down loading")
+      ->default_val(pac_opt.compress);
+
+  sub->callback([this]() { this->RunSubcmdPackDig(); });
+}
+
+void App::SetUpSubcmdPackDigEntry(CLI::App* pack) {
+  auto* sub = pack->add_subcommand("entry", "Pack an entry of a primary data archive");
+  sub->alias("ent");
+  sub->fallthrough(true);
+
+  sub->usage(
+      "This container represents an entry in a *.BIN archive.\n"
+      "Note: careless changes may result in crashes.");
+
+  auto& pac_opt = this->pac_opt;
+  sub->add_option("-i,--input,input", pac_opt.input_path, "An input path to a folder with files to pack")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(CLI::ExistingDirectory);
+  sub->add_option("-o,--output,output", pac_opt.output_path, "An output path to the resulting container")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(ExistingParentPathFile);
+
+  sub->callback([this]() { this->RunSubcmdPackDigEntry(); });
+}
+
+void App::SetUpSubcmdPackCollection(CLI::App* pack) {
+  auto* sub = pack->add_subcommand("collection", "Pack a collection of similar assets");
+  sub->alias("col");
+  sub->fallthrough(true);
+
+  sub->usage(
+      "This container typically holds multiple related but distinct assets (for "
+      "instance, a main 3D map and its 3D props).\n"
+      "Note: careless changes may result in crashes.");
+
+  auto& pac_opt = this->pac_opt;
+  sub->add_option("-i,--input,input", pac_opt.input_path, "An input path to a folder with files to pack")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(CLI::ExistingDirectory);
+  sub->add_option("-o,--output,output", pac_opt.output_path, "An output path to the resulting container")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(ExistingParentPathFile);
+
+  sub->callback([this]() { this->RunSubcmdPackCollection(); });
+}
+
+void App::SetUpSubcmdPackAsset(CLI::App* pack) {
+  auto* sub = pack->add_subcommand("asset", "Pack parts of a single asset");
+  sub->alias("ast");
+
+  sub->usage(
+      "This container typically holds closely related components of a complete asset "
+      "(e.g., textures and meshes of a 3D model).\n"
+      "Note: these parts typically reference each other and may be required by the game to function "
+      "properly.\n"
+      "Careless changes may result in crashes.");
+
+  sub->fallthrough(true);
+  auto& pac_opt = this->pac_opt;
+  sub->add_option("-i,--input,input", pac_opt.input_path, "An input path to a folder with files to pack")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(CLI::ExistingDirectory);
+  sub->add_option("-o,--output,output", pac_opt.output_path, "An output path to the resulting container")
+      ->required()
+      ->transform(NormalizePath)
+      ->check(ExistingParentPathFile);
+
+  sub->callback([this]() { this->RunSubcmdPackAsset(); });
+}
+
+CLI::App* App::SetUpSubcmdPack() {
+  auto* sub = this->add_subcommand("pack", "Pack various containers");
+
+  sub->group("ADVANCED SUBCOMMANDS");
+
+  sub->alias("pac");
+
+  sub->fallthrough(true);
+
+  sub->usage(
+      "\nunit pac <SUBCOMMAND> <INPUT> <OUTPUT> [OPTIONS]\n\n"
+      "Note: numeric prefixes in the names of archive entries must be "
+      "preserved.\n"
+      "Any careless changes to those entries may result in "
+      "crashes.\n"
+      "Even without changes, a repacked archive may not always be byte-identical.\n"
+      "Use --help with a subcommand for more details");
+
+  sub->add_flag("--recursive,!--no-recursive", pac_opt.recursive,
+                "Pack subfolders as nested containers first. This option should be "
+                "used consistently during both packing and unpacking.")
+      ->default_val(pac_opt.recursive);
+
+  sub->require_subcommand(1);
+
+  return sub;
+}
+
+}  // namespace unit
