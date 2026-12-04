@@ -1,21 +1,15 @@
-name: Build UNIT Android APK
+name: Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
-    paths:
-      - 'app/**'
-      - 'src/**'
-      - 'include/**'
-      - 'CMakeLists.txt'
-      - '.github/workflows/android.yml'
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -26,22 +20,39 @@ jobs:
           java-version: '17'
 
       - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
-      - name: Install Android SDK packages
+      - name: Install Android build tools
         run: |
-          sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake
+          sdkmanager --install "ndk;27.2.12479018"
+
+      - name: Build UNIT for Android (arm64 + arm32)
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          test -f "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          for ABI in arm64-v8a armeabi-v7a; do
+            cmake -S . -B "build-$ABI" -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$ABI" \
+              -DANDROID_PLATFORM=android-26 \
+              -DANDROID_STL=c++_shared
+            cmake --build "build-$ABI" --parallel 2
+            mkdir -p "android/app/src/main/jniLibs/$ABI"
+            cp "build-$ABI/unit" "android/app/src/main/jniLibs/$ABI/libunit.so"
+          done
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: 8.7
 
       - name: Build APK
-        run: gradle --no-daemon :app:assembleDebug
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
-          name: UNIT-Android-armeabi-v7a-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: UNIT-Toolbox-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

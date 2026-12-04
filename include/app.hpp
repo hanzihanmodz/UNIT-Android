@@ -11,13 +11,8 @@ namespace unit {
 class App : private CLI::App {
  public:
   static App& GetInstance() {
-    if (instance_ == nullptr) instance_ = new App{};
-    return *instance_;
-  }
-
-  static void ResetInstance() {
-    delete instance_;
-    instance_ = nullptr;
+    static App instance{};
+    return instance;
   }
 
   void Parse(int argc, char** argv);
@@ -50,7 +45,6 @@ class App : private CLI::App {
   bool IsLogLevelEnabled(App::LogType level);
 
  private:
-  inline static App* instance_ = nullptr;
   App();
 
   void pre_callback() override;

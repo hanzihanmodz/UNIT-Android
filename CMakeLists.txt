@@ -105,7 +105,8 @@ include_directories(
     $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated/include>
     )
 
-set(UNIT_SOURCES
+add_executable(unit
+    src/main.cpp
     src/app.cpp
     src/app_setup_dnd.cpp
     src/app_setup_general.cpp
@@ -162,11 +163,4 @@ set(UNIT_SOURCES
     include/validators.hpp
 )
 
-if(ANDROID)
-    add_library(unit_engine SHARED ${UNIT_SOURCES} src/android_jni.cpp)
-    target_link_libraries(unit_engine PRIVATE Threads::Threads NNL::NNL CLI11::CLI11 agauniyal::rang pugixml::static SndFile::sndfile SampleRate::samplerate log)
-    target_compile_options(unit_engine PRIVATE -fexceptions -frtti)
-else()
-    add_executable(unit src/main.cpp ${UNIT_SOURCES})
-    target_link_libraries(unit PUBLIC Threads::Threads NNL::NNL CLI11::CLI11 agauniyal::rang pugixml::static SndFile::sndfile SampleRate::samplerate)
-endif()
+target_link_libraries(unit PUBLIC Threads::Threads NNL::NNL CLI11::CLI11 agauniyal::rang pugixml::static SndFile::sndfile SampleRate::samplerate)

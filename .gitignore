@@ -43,11 +43,3 @@ Thumbs.db
 *.tmp
 
 
-
-# Android / Gradle
-.gradle/
-local.properties
-**/build/
-.externalNativeBuild/
-.cxx/
-*.iml
